@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iPhone Store</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slide-in-right {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+        @keyframes pop-in {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes progress {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        .animate-fade-in {
+            animation: fade-in 0.6s ease-out forwards;
+        }
+        .animate-slide-in-right {
+            animation: slide-in-right 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-pulse-slow {
+            animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        .animate-pop-in {
+            animation: pop-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-progress-loading {
+            animation: progress 3s ease-in-out forwards;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #121212; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+    </style>
+</head>
+<body class="bg-black text-white font-sans selection:bg-blue-500/30">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-50 bg-black/80 backdrop-blur-md border-b border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo Removed (Empty div to maintain layout balance) -->
+                <div></div>
+                
+                <nav class="hidden md:flex space-x-8">
+                    <a href="#" class="text-gray-300 hover:text-white transition-colors text-sm font-medium">iPhone</a>
+                    <a href="#" class="text-gray-300 hover:text-white transition-colors text-sm font-medium">Accessories</a>
+                    <a href="#" class="text-gray-300 hover:text-white transition-colors text-sm font-medium">Support</a>
+                    <a href="#" class="text-gray-300 hover:text-white transition-colors text-sm font-medium">Warranty</a>
+                </nav>
+
+                <div class="flex items-center space-x-4">
+                    <div class="relative cursor-pointer group" onclick="openCart()">
+                        <i data-lucide="shopping-bag" class="w-6 h-6 text-gray-300 group-hover:text-blue-400 transition-colors"></i>
+                        <span id="cart-badge" class="absolute -top-1 -right-1 bg-blue-600 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center hidden">0</span>
+                    </div>
+                    <i data-lucide="menu" class="w-6 h-6 text-gray-300 md:hidden"></i>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main id="app" class="min-h-screen"></main>
+
+    <!-- Cart Drawer -->
+    <div id="cart-overlay" class="fixed inset-0 z-[60] bg-black/60 backdrop-blur-md hidden transition-opacity duration-300" onclick="closeCart()"></div>
+    <div id="cart-drawer" class="fixed inset-y-0 right-0 z-[61] w-full max-w-md bg-[#121212] border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <!-- Cart Header -->
+        <div class="flex items-center justify-between p-6 border-b border-white/5 bg-[#181818]">
+            <h2 class="text-xl font-bold text-white flex items-center">
+                <i data-lucide="shopping-bag" class="w-5 h-5 mr-2 text-blue-500"></i>
+                Your Bag (<span id="cart-count-header">0</span>)
+            </h2>
+            <button onclick="closeCart()" class="text-gray-400 hover:text-white transition-colors p-1 hover:bg-white/10 rounded-full">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <!-- Cart Items Container -->
+        <div id="cart-items-container" class="flex-1 p-6 overflow-y-auto space-y-4">
+            <!-- Items injected by JS -->
+        </div>
+
+        <!-- Cart Footer -->
+        <div id="cart-footer" class="p-6 bg-[#181818] border-t border-white/5 space-y-4 hidden">
+            <button onclick="proceedToCheckout()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center">
+                Continue
+            </button>
+        </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/95 backdrop-blur-xl hidden">
+        <div class="relative mb-8">
+            <div class="absolute inset-0 bg-blue-500/20 blur-[60px] rounded-full animate-pulse-slow"></div>
+            <i data-lucide="package" class="w-24 h-24 text-blue-500 relative z-10 animate-bounce" stroke-width="1.5"></i>
+        </div>
+        
+        <div class="text-center space-y-3 relative z-10">
+            <h3 class="text-2xl font-bold text-white tracking-wide">Packing your order...</h3>
+            <p class="text-gray-400 text-sm">Preparing device for secure shipment</p>
+        </div>
+
+        <div class="w-64 h-1.5 bg-white/10 rounded-full mt-10 overflow-hidden relative z-10">
+            <div id="progress-bar" class="h-full bg-blue-600 rounded-full w-0"></div>
+        </div>
+    </div>
+
+    <!-- Success Screen -->
+    <div id="success-screen" class="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/95 backdrop-blur-xl hidden">
+        <div class="relative mb-8 transform scale-0" id="success-icon-container">
+            <div class="absolute inset-0 bg-green-500/20 blur-[60px] rounded-full"></div>
+            <i data-lucide="check-circle" class="w-28 h-28 text-green-500 relative z-10" stroke-width="1.5"></i>
+        </div>
+        
+        <div class="text-center space-y-4 relative z-10 max-w-md px-6">
+            <h3 class="text-3xl font-bold text-white">Order Confirmed!</h3>
+            <p class="text-gray-400">Your iPhone is ready to go. You will receive a shipping confirmation email shortly.</p>
+            <div class="bg-white/5 border border-white/10 rounded-lg p-3 mt-4">
+                <p class="text-xs text-gray-500 uppercase tracking-wider mb-1">Order Number</p>
+                <p class="text-white font-mono font-bold tracking-widest">#ORD-9482-XA</p>
+            </div>
+        </div>
+    
+        <button onclick="resetApp()" class="mt-12 bg-white text-black hover:bg-gray-200 font-bold py-3 px-8 rounded-full transition-all hover:scale-105 active:scale-95">
+            Back to Store
+        </button>
+    </div>
+
+    <script>
+        // --- Data ---
+        const products = [
+            {
+                id: 0,
+                name: "iPhone 17 Pro Max",
+                price: 1299,
+                image: "https://i.postimg.cc/RZjNFfmP/iphone-17-pro-max-256gb-cosmic-orange-e-sim-3-png.webp",
+                isNew: true,
+                colors: ["#E35502", "#665C54", "#F2F1ED", "#1C1C1E"],
+                storageOptions: [
+                    { size: "256 GB", priceModifier: 0 },
+                    { size: "512 GB", priceModifier: 200 },
+                    { size: "1 TB", priceModifier: 400 },
+                    { size: "2 TB", priceModifier: 800 },
+                ]
+            },
+            {
+                id: 7,
+                name: "iPhone 17",
+                price: 899,
+                image: "https://i.postimg.cc/HnXC6JR0/iphone-17-256-gb-black-now-3-png.webp",
+                isNew: true,
+                colors: ["#6F81D6", "#E3C8D6", "#FFFFFF", "#000000", "#94C2B4"],
+                storageOptions: [
+                    { size: "128 GB", priceModifier: 0 },
+                    { size: "256 GB", priceModifier: 100 },
+                    { size: "512 GB", priceModifier: 200 },
+                ]
+            },
+            {
+                id: 1,
+                name: "iPhone 16 Pro Max",
+                price: 1199,
+                image: "https://i.postimg.cc/sDjn6Qt4/iphone-16-pro-max-256-gb-black-titanium-5-png.webp",
+                isNew: true,
+                colors: ["#242526", "#F2F1ED", "#8F8981", "#C5A58C"],
+                storageOptions: [
+                    { size: "256 GB", priceModifier: 0 },
+                    { size: "512 GB", priceModifier: 200 },
+                    { size: "1 TB", priceModifier: 400 },
+                ]
+            },
+            {
+                id: 2,
+                name: "iPhone 16 Pro",
+                price: 999,
+                image: "https://i.postimg.cc/d0pXgs8V/iphone-16-pro-128-gb-white-titanium-5-png.webp",
+                isNew: true,
+                colors: ["#F2F1ED", "#242526", "#8F8981", "#C5A58C"],
+                storageOptions: [
+                    { size: "128 GB", priceModifier: 0 },
+                    { size: "256 GB", priceModifier: 100 },
+                    { size: "512 GB", priceModifier: 300 },
+                    { size: "1 TB", priceModifier: 500 },
+                ]
+            },
+            {
+                id: 3,
+                name: "iPhone 16",
+                price: 799,
+                image: "https://i.postimg.cc/wTjVcKmf/iphone-16-128-gb-blue-5-png.webp",
+                isNew: true,
+                colors: ["#6F81D6", "#94C2B4", "#E3C8D6", "#FFFFFF", "#000000"],
+                storageOptions: [
+                    { size: "128 GB", priceModifier: 0 },
+                    { size: "256 GB", priceModifier: 100 },
+                    { size: "512 GB", priceModifier: 200 },
+                ]
+            },
+            {
+                id: 4,
+                name: "iPhone 15 Pro Max",
+                price: 1099,
+                image: "https://i.postimg.cc/hjn8XNn3/iphone-15-pro-max-space-black-512-mb-1-png.webp",
+                colors: ["#1C1C1E", "#F2F1ED", "#2F343F", "#8F8981"],
+                storageOptions: [
+                    { size: "256 GB", priceModifier: 0 },
+                    { size: "512 GB", priceModifier: 200 },
+                    { size: "1 TB", priceModifier: 400 },
+                ]
+            },
+            {
+                id: 5,
+                name: "iPhone 15",
+                price: 699,
+                image: "https://i.postimg.cc/HLwX13Mv/iphone-15-midnight-128-gb-1-png.webp",
+                colors: ["#1C1C1E", "#D0E0E8", "#DDE8D2", "#F0EFD6", "#EAD5D9"],
+                storageOptions: [
+                    { size: "128 GB", priceModifier: 0 },
+                    { size: "256 GB", priceModifier: 100 },
+                    { size: "512 GB", priceModifier: 250 },
+                ]
+            },
+            {
+                id: 6,
+                name: "iPhone 14",
+                price: 599,
+                image: "https://i.postimg.cc/T38K2gTM/iphone-14-starlight-128gb-1-png.webp",
+                colors: ["#F9F6EF", "#1C1C1E", "#A0B4D6", "#E5DDEA", "#E11C2A", "#F8E698"],
+                storageOptions: [
+                    { size: "128 GB", priceModifier: 0 },
+                    { size: "256 GB", priceModifier: 100 },
+                    { size: "512 GB", priceModifier: 200 },
+                ]
+            }
+        ];
+
+        // --- State ---
+        let cart = [];
+        let currentDetailProduct = null;
+        let selectedColor = null;
+        let selectedStorage = null;
+
+        // --- Init ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderHome();
+        });
+
+        // --- Render Functions ---
+
+        function renderHome() {
+            window.scrollTo(0,0);
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 animate-fade-in">
+                    <div class="text-center mb-16">
+                        <h1 class="text-4xl md:text-6xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-white via-gray-200 to-gray-500">
+                            Choose Your iPhone
+                        </h1>
+                        <p class="text-gray-400 text-lg max-w-2xl mx-auto">
+                            The most advanced technology. The most powerful chip. Exceptional design.
+                        </p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8" id="product-grid">
+                        <!-- Products will be injected here -->
+                    </div>
+
+                    <div class="mt-20 border-t border-white/10 pt-10 text-center text-gray-500 text-sm">
+                        <p>© 2024. All rights reserved.</p>
+                    </div>
+                </div>
+            `;
+
+            const grid = document.getElementById('product-grid');
+            products.forEach(product => {
+                const el = document.createElement('div');
+                el.className = "group relative flex flex-col items-center p-6 bg-[#0a0a0a] rounded-2xl cursor-pointer hover:bg-[#111] transition-all duration-300 border border-white/5 hover:border-blue-500/30 overflow-hidden";
+                el.onclick = () => renderProductDetail(product);
+                el.innerHTML = `
+                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-blue-600/20 rounded-full blur-[60px] group-hover:bg-blue-600/30 transition-all duration-500"></div>
+                    
+                    ${product.isNew ? `
+                    <div class="absolute top-3 left-3 bg-blue-600 text-white text-[10px] font-bold px-2 py-1 rounded-full z-10 shadow-[0_0_10px_rgba(37,99,235,0.5)]">
+                        NEW
+                    </div>` : ''}
+
+                    <div class="relative z-10 w-48 h-56 mb-4 transform group-hover:scale-105 transition-transform duration-500">
+                        <img src="${product.image}" alt="${product.name}" class="w-full h-full object-contain drop-shadow-2xl" />
+                    </div>
+
+                    <div class="relative z-10 text-center w-full">
+                        <h3 class="text-white font-medium text-lg mb-1">${product.name}</h3>
+                    </div>
+                `;
+                grid.appendChild(el);
+            });
+            lucide.createIcons();
+        }
+
+        function renderProductDetail(product) {
+            window.scrollTo(0,0);
+            currentDetailProduct = product;
+            selectedColor = product.colors[0];
+            selectedStorage = product.storageOptions[0];
+
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="min-h-screen pt-8 pb-20 px-4 sm:px-6 animate-fade-in">
+                    <button onclick="renderHome()" class="mb-6 flex items-center text-gray-400 hover:text-white transition-colors">
+                        <i data-lucide="chevron-left" class="w-5 h-5 mr-1"></i>
+                        Back to Catalog
+                    </button>
+
+                    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                        <!-- Left Column: Image -->
+                        <div class="relative flex justify-center items-center bg-[#0a0a0a] rounded-3xl aspect-square sm:aspect-auto sm:h-[600px] border border-white/5 overflow-hidden group">
+                           <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-600/30 rounded-full blur-[80px] animate-pulse-slow"></div>
+                           
+                           ${product.isNew ? `
+                           <div class="absolute top-0 left-0">
+                               <div class="relative">
+                                   <div class="absolute top-0 left-0 w-24 h-24 bg-gradient-to-br from-blue-600 to-blue-800 -rotate-45 -translate-x-12 -translate-y-12"></div>
+                                   <span class="absolute top-4 left-1 text-white text-xs font-bold rotate-[-45deg] z-10 shadow-lg">NEW</span>
+                               </div>
+                           </div>` : ''}
+
+                           <img src="${product.image}" alt="${product.name}" class="relative z-10 w-3/4 h-3/4 object-contain drop-shadow-[0_20px_50px_rgba(0,0,0,0.5)] transform transition-transform duration-700 hover:scale-105" />
+                        </div>
+
+                        <!-- Right Column: Details -->
+                        <div class="space-y-8">
+                            <div>
+                                <h1 class="text-4xl md:text-5xl font-bold text-white mb-2 tracking-tight">${product.name}</h1>
+                                <div class="flex items-center space-x-2 mb-4">
+                                    <div class="flex text-yellow-500">
+                                        ${Array(5).fill('<i data-lucide="star" class="w-4 h-4 fill-current"></i>').join('')}
+                                    </div>
+                                    <span class="text-gray-400 text-sm">(128 reviews)</span>
+                                </div>
+                            </div>
+
+                            <!-- Storage Selector -->
+                            <div class="space-y-3">
+                                <span class="text-gray-400 text-sm font-medium uppercase tracking-wider">Storage</span>
+                                <div class="grid grid-cols-2 gap-3" id="storage-options">
+                                    <!-- Storage buttons -->
+                                </div>
+                            </div>
+
+                            <!-- Color Selector -->
+                            <div class="space-y-3">
+                                <span class="text-gray-400 text-sm font-medium uppercase tracking-wider">Color</span>
+                                <div class="flex space-x-4" id="color-options">
+                                    <!-- Color buttons -->
+                                </div>
+                            </div>
+
+                            <!-- Details List -->
+                            <div class="border-t border-white/10 pt-6 space-y-4">
+                                <h3 class="text-white font-medium mb-3 flex items-center">Details</h3>
+                                <ul class="space-y-3 text-gray-400 text-sm">
+                                    <li class="flex items-start">
+                                        <i data-lucide="shield" class="w-5 h-5 text-blue-500 mr-3 shrink-0"></i>
+                                        <span><span class="text-white font-medium">100% Original.</span> Authentic Apple products with warranty.</span>
+                                    </li>
+                                    <li class="flex items-start">
+                                        <i data-lucide="check" class="w-5 h-5 text-blue-500 mr-3 shrink-0"></i>
+                                        <span><span class="text-white font-medium">Apple Care+.</span> Available for purchase at checkout.</span>
+                                    </li>
+                                    <li class="flex items-start">
+                                        <i data-lucide="truck" class="w-5 h-5 text-blue-500 mr-3 shrink-0"></i>
+                                        <span><span class="text-white font-medium">Fast Shipping.</span> Global delivery options available.</span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="pt-4 flex gap-4">
+                                <button onclick="addToCartCurrent()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-[0_0_20px_rgba(37,99,235,0.4)] hover:shadow-[0_0_30px_rgba(37,99,235,0.6)] transition-all duration-300 transform active:scale-95 flex items-center justify-center">
+                                    <i data-lucide="shopping-bag" class="w-5 h-5 mr-2"></i>
+                                    Add to Cart
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            updateDetailOptions();
+            lucide.createIcons();
+        }
+
+        function updateDetailOptions() {
+            // Render Storage
+            const storageContainer = document.getElementById('storage-options');
+            storageContainer.innerHTML = currentDetailProduct.storageOptions.map(opt => `
+                <button 
+                    onclick="selectStorage('${opt.size}')"
+                    class="py-3 px-4 rounded-xl text-sm font-medium border transition-all duration-200 flex justify-between items-center ${selectedStorage.size === opt.size 
+                        ? 'border-blue-500 bg-blue-500/10 text-white shadow-[0_0_15px_rgba(59,130,246,0.3)]' 
+                        : 'border-white/10 bg-white/5 text-gray-400 hover:border-white/30'}">
+                    <span>${opt.size}</span>
+                </button>
+            `).join('');
+
+            // Render Colors
+            const colorContainer = document.getElementById('color-options');
+            colorContainer.innerHTML = currentDetailProduct.colors.map(color => `
+                 <button
+                   onclick="selectColor('${color}')"
+                   class="w-10 h-10 rounded-full border-2 transition-all duration-200 relative ${selectedColor === color ? 'border-blue-500 scale-110' : 'border-transparent hover:scale-105'}"
+                   style="background-color: ${color}">
+                    ${selectedColor === color ? `<span class="absolute inset-0 flex items-center justify-center">
+                        <i data-lucide="check" class="w-5 h-5 ${['#FFFFFF', '#F2F1ED', '#F9F6EF', '#F0EFD6'].includes(color) ? 'text-black' : 'text-white'}"></i>
+                      </span>` : ''}
+                 </button>
+            `).join('');
+            
+            lucide.createIcons(); // Re-render icons inside buttons
+        }
+
+        function selectStorage(size) {
+            selectedStorage = currentDetailProduct.storageOptions.find(o => o.size === size);
+            updateDetailOptions();
+        }
+
+        function selectColor(color) {
+            selectedColor = color;
+            updateDetailOptions();
+        }
+
+        function addToCartCurrent() {
+            cart.push({
+                ...currentDetailProduct,
+                selectedColor: selectedColor,
+                selectedStorage: selectedStorage
+            });
+            updateCartUI();
+            openCart();
+        }
+
+        // --- Cart Functions ---
+
+        function updateCartUI() {
+            const badge = document.getElementById('cart-badge');
+            const countHeader = document.getElementById('cart-count-header');
+            
+            badge.innerText = cart.length;
+            countHeader.innerText = cart.length;
+            
+            if (cart.length > 0) {
+                badge.classList.remove('hidden');
+                document.getElementById('cart-footer').classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+                document.getElementById('cart-footer').classList.add('hidden');
+            }
+
+            const container = document.getElementById('cart-items-container');
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-gray-500 space-y-4">
+                        <i data-lucide="shopping-bag" class="w-12 h-12 opacity-20"></i>
+                        <p>Your bag is empty.</p>
+                        <button onclick="closeCart()" class="text-blue-500 hover:underline text-sm">Start Shopping</button>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = cart.map(item => `
+                    <div class="flex gap-4 items-center bg-white/5 p-4 rounded-xl border border-white/5 group hover:border-white/10 transition-all">
+                        <div class="w-20 h-20 bg-black/50 rounded-lg p-2 flex items-center justify-center flex-shrink-0">
+                            <img src="${item.image}" alt="${item.name}" class="w-full h-full object-contain" />
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="text-white font-medium text-sm">${item.name}</h3>
+                            <div class="text-xs text-gray-400 mt-1 space-y-1">
+                                <p class="flex items-center">
+                                   <span class="w-3 h-3 rounded-full mr-2 border border-white/10" style="background-color: ${item.selectedColor}"></span>
+                                   ${item.selectedStorage.size}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function openCart() {
+            document.getElementById('cart-overlay').classList.remove('hidden');
+            document.getElementById('cart-drawer').classList.remove('translate-x-full');
+        }
+
+        function closeCart() {
+            document.getElementById('cart-overlay').classList.add('hidden');
+            document.getElementById('cart-drawer').classList.add('translate-x-full');
+        }
+
+        // --- Checkout & Order ---
+
+        function proceedToCheckout() {
+            closeCart();
+            renderCheckout();
+        }
+
+        function renderCheckout() {
+            window.scrollTo(0,0);
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="max-w-2xl mx-auto px-4 pt-8 pb-20 animate-fade-in">
+                    <button onclick="openCart()" class="mb-8 flex items-center text-gray-400 hover:text-white transition-colors">
+                        <i data-lucide="chevron-left" class="w-5 h-5 mr-1"></i>
+                        Back to Cart
+                    </button>
+
+                    <div class="bg-[#121212] border border-white/10 rounded-3xl p-6 md:p-8">
+                        <h2 class="text-2xl md:text-3xl font-bold text-white mb-8">Checkout</h2>
+
+                        <form class="space-y-6" onsubmit="event.preventDefault(); confirmOrder();">
+                            <div class="space-y-2">
+                                <label class="flex items-center text-sm font-medium text-gray-300">
+                                    <i data-lucide="user" class="w-4 h-4 mr-2 text-blue-500"></i>
+                                    Recipient Name
+                                </label>
+                                <input type="text" value="John Smith" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all" />
+                            </div>
+
+                            <div class="space-y-2">
+                                <label class="flex items-center text-sm font-medium text-gray-300">
+                                    <i data-lucide="map-pin" class="w-4 h-4 mr-2 text-blue-500"></i>
+                                    Shipping Address
+                                </label>
+                                <input type="text" value="1 Apple Park Way, Cupertino, CA 95014" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all" />
+                            </div>
+
+                            <div class="mt-8 bg-blue-500/10 border border-blue-500/20 rounded-xl p-5">
+                                <h3 class="text-blue-400 font-bold mb-3 flex items-center">
+                                    <i data-lucide="truck" class="w-5 h-5 mr-2"></i>
+                                    Delivery Information
+                                </h3>
+                                <p class="text-gray-300 text-sm leading-relaxed">
+                                    Delivery is carried out by courier service on the day of the order.
+                                    The courier will contact you 1 hour before arrival at the specified address.
+                                    All devices are delivered in secure packaging with a full set of documents.
+                                </p>
+                            </div>
+
+                            <button type="submit" class="w-full mt-6 bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center">
+                                <i data-lucide="check" class="w-5 h-5 mr-2"></i>
+                                Confirm Order
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function confirmOrder() {
+            // Show loading
+            const loadingScreen = document.getElementById('loading-screen');
+            const progressBar = document.getElementById('progress-bar');
+            loadingScreen.classList.remove('hidden');
+            progressBar.classList.add('animate-progress-loading');
+
+            // Simulate delay
+            setTimeout(() => {
+                loadingScreen.classList.add('hidden');
+                progressBar.classList.remove('animate-progress-loading');
+                
+                // Show success
+                const successScreen = document.getElementById('success-screen');
+                const successIcon = document.getElementById('success-icon-container');
+                successScreen.classList.remove('hidden');
+                successIcon.classList.add('animate-pop-in');
+
+                // Reset cart
+                cart = [];
+                updateCartUI();
+            }, 3000);
+        }
+
+        function resetApp() {
+            const successScreen = document.getElementById('success-screen');
+            successScreen.classList.add('hidden');
+            document.getElementById('success-icon-container').classList.remove('animate-pop-in');
+            renderHome();
+        }
+
+    </script>
+</body>
+</html>
